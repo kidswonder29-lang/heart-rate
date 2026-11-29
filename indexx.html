@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c4163f">
+<title>PulseLens — Heart Rate, Stress & Energy</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--crim:#c4163f;--blush:#fff1f4;--ink:#2a0f19;--mute:#8b6b75;--line:#f4d6de;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#3a0715;font-family:Nunito,system-ui,sans-serif;color:var(--ink)}
+.app{max-width:430px;min-height:100vh;margin:0 auto;position:relative;padding-bottom:90px;background:linear-gradient(170deg,#ff4d6d 0%,#d11a46 45%,#7a0b2b 100%);color:#fff;transition:background .3s}
+.app.light{background:var(--blush);color:var(--ink)}
+.hidden{display:none!important}
+.screen{padding:18px 20px 20px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:900;font-size:1.25rem}
+.brand svg{width:26px;height:26px;fill:currentColor}
+.pill{font-size:.75rem;font-weight:800;background:rgba(255,255,255,.2);padding:5px 12px;border-radius:99px}
+button.pill{border:0;color:#fff;font:800 .75rem Nunito,sans-serif;cursor:pointer}
+.pills{display:flex;gap:6px;align-items:center}
+h2{font-size:1.5rem;font-weight:900;margin:0 0 4px}
+p{margin:0 0 10px}
+.sub{opacity:.85;font-size:.95rem}
+.stage{position:relative;width:min(300px,78vw);aspect-ratio:1;margin:26px auto 10px}
+.ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ripple{position:absolute;inset:14%;border-radius:50%;border:2px solid rgba(255,255,255,.5);opacity:0}
+.stage.idle .ripple{animation:rip 2.6s ease-out infinite}.stage.idle .r2{animation-delay:1.3s}
+@keyframes rip{0%{transform:scale(.8);opacity:.7}100%{transform:scale(1.35);opacity:0}}
+.heart{position:absolute;inset:12%;border:0;background:none;padding:0;cursor:pointer;color:var(--crim)}
+.heart svg{width:100%;height:100%;fill:#fff;filter:drop-shadow(0 12px 22px rgba(70,0,20,.45))}
+.heart .txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:6%}
+.heart b{font-size:3.2rem;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.heart small{font-weight:800;font-size:.85rem;color:var(--mute)}
+.heart.idle{animation:idle 1.5s ease-in-out infinite}
+@keyframes idle{0%,100%{transform:scale(1)}15%{transform:scale(1.08)}30%{transform:scale(1)}45%{transform:scale(1.05)}}
+.heart.beat{animation:beat .28s ease-out}
+@keyframes beat{0%{transform:scale(1)}40%{transform:scale(1.11)}100%{transform:scale(1)}}
+.heart:focus-visible{outline:3px dashed #fff;outline-offset:6px;border-radius:30%}
+canvas{width:100%;height:90px;display:block}
+.status{text-align:center;font-weight:800;min-height:26px;margin:4px 0 6px}
+.status.warn{background:rgba(0,0,0,.25);border-radius:12px;padding:6px 10px}
+.sig{text-align:center;font-size:.8rem;font-weight:800;min-height:22px;margin-bottom:10px}
+.sig i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:16px;font:900 1.05rem Nunito,sans-serif;cursor:pointer;background:#fff;color:var(--crim);box-shadow:0 8px 20px rgba(60,0,20,.3)}
+.btn.line{background:transparent;color:inherit;border:2px solid currentColor;box-shadow:none;margin-top:10px}
+.btn.red{background:var(--crim);color:#fff}
+.link{background:none;border:0;color:#fff;opacity:.85;text-decoration:underline;font:700 .9rem Nunito;display:block;margin:12px auto 0;cursor:pointer}
+.tips3{display:flex;gap:10px;margin:18px 0 12px}
+.tips3 div{flex:1;background:rgba(255,255,255,.14);border-radius:16px;padding:12px 8px;text-align:center;font-size:.8rem;font-weight:700}
+.tips3 span{display:block;font-size:1.4rem}
+.lens{display:flex;gap:8px;margin:0 0 14px}
+.lens button{flex:1;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;padding:9px;font:800 .9rem Nunito,sans-serif;cursor:pointer}
+.lens button.on{background:#fff;color:var(--crim);border-color:#fff}
+.rhead{margin:-18px -20px 16px;padding:22px 20px 26px;background:linear-gradient(160deg,#ff4d6d,#b3123d);color:#fff;border-radius:0 0 32px 32px;text-align:center}
+.rhead .big{font-size:4rem;font-weight:900;line-height:1}
+.rhead svg{width:46px;height:46px;fill:#fff;animation:idle 1.5s infinite}
+.card{background:#fff;border-radius:22px;padding:18px;margin-bottom:14px;box-shadow:0 6px 18px rgba(196,22,63,.1)}
+.row{display:flex;align-items:center;justify-content:space-between}
+.score{font-size:2.6rem;font-weight:900;line-height:1}
+.tag{font-size:.8rem;font-weight:900;color:#fff;padding:3px 12px;border-radius:99px}
+.meter{position:relative;height:12px;border-radius:8px;margin:14px 0 6px}
+.meter i{position:absolute;top:-4px;width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid var(--ink);transform:translateX(-50%);transition:left 1s}
+.m-stress{background:linear-gradient(90deg,#3ecf8e,#ffc857,#ff4d6d)}
+.m-energy{background:linear-gradient(90deg,#ff4d6d,#ffc857,#3ecf8e)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:#fff;border-radius:18px;padding:14px;box-shadow:0 6px 18px rgba(196,22,63,.08)}
+.tile b{font-size:1.7rem;font-weight:900;color:var(--crim)}
+.tile small{display:block;color:var(--mute);font-weight:700;font-size:.75rem}
+.card h3{margin:0 0 8px;font-size:1.05rem;font-weight:900}
+ul{padding-left:18px;margin:0}li{margin-bottom:7px}
+.note{font-size:.75rem;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;padding:7px 14px;font:800 .85rem Nunito,sans-serif;cursor:pointer}
+.chip.on{background:var(--crim);border-color:var(--crim);color:#fff}
+.delta{font-weight:800;border-radius:14px;padding:10px 12px;background:#e9fbf1;color:#1c6b43;margin-bottom:14px}
+.hitem{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:12px 14px;margin-bottom:10px;box-shadow:0 4px 12px rgba(196,22,63,.08)}
+.hitem .bpm{width:54px;height:54px;border-radius:50%;background:var(--crim);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;line-height:1;flex:none}
+.hitem .bpm small{font-size:.6rem;opacity:.85}
+.hitem div:nth-child(2){flex:1;font-size:.85rem}
+.empty{text-align:center;padding:40px 10px;color:var(--mute)}
+.empty svg{width:64px;fill:#f6b4c2}
+.legend{font-size:.75rem;font-weight:800;display:flex;gap:14px;margin-top:4px}
+.orbwrap{position:relative;width:min(280px,72vw);aspect-ratio:1;margin:34px auto}
+.orb{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ffd3dd 60%,#ff8aa5);box-shadow:0 0 60px rgba(255,255,255,.35);transform:scale(.6)}
+.orbtxt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--crim);font-weight:900;font-size:1.4rem}
+.durs{display:flex;gap:10px;margin:18px 0}
+.durs button{flex:1;border:2px solid rgba(255,255,255,.7);background:rgba(255,255,255,.12);color:#fff;border-radius:14px;padding:14px;font:900 1rem Nunito,sans-serif;cursor:pointer}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;display:flex;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.2);padding:8px 0 calc(10px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;background:none;font:800 .75rem Nunito,sans-serif;color:#b79aa3;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+nav button svg{width:26px;height:26px;fill:currentColor}
+nav button.on{color:var(--crim)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{nav,.noprint{display:none!important}.app{background:#fff!important;padding:0}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<main>
+
+<!-- SCAN -->
+<section id="scan" class="screen">
+  <div class="top"><div class="brand"><svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>PulseLens</div>
+    <div class="pills"><button class="pill" id="voiceBtn">🔇 Voice off</button><span class="pill" id="pill">Ready</span></div></div>
+  <h2 id="title">Measure your heart</h2>
+  <p class="sub" id="sub">Get your heart rate, stress and energy in 45 seconds.</p>
+  <div class="stage idle" id="stage">
+    <span class="ripple"></span><span class="ripple r2"></span>
+    <svg class="ring" viewBox="0 0 220 220"><circle cx="110" cy="110" r="102" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="7"/><circle id="prog" cx="110" cy="110" r="102" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="640.9" stroke-dashoffset="640.9"/></svg>
+    <button class="heart idle" id="heartBtn" aria-label="Start scan">
+      <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      <span class="txt"><b id="bpm">Tap</b><small id="bpmLbl">to start</small></span>
+    </button>
+  </div>
+  <canvas id="ecg" width="400" height="90" class="hidden"></canvas>
+  <div class="status" id="status"></div>
+  <div class="sig" id="sig"></div>
+  <div id="idleBox">
+    <div class="tips3"><div><span>☝️</span>Cover camera and flash</div><div><span>🪑</span>Sit still and relax</div><div><span>🫁</span>Breathe normally</div></div>
+    <div class="lens" id="lens"><button data-s="30">30 s</button><button data-s="45">45 s</button><button data-s="60">60 s</button></div>
+    <button class="btn" id="startBtn">Start scan</button>
+    <button class="link" id="demoBtn">No phone? Try demo data</button>
+  </div>
+  <button class="btn line hidden" id="cancelBtn">Cancel</button>
+</section>
+
+<!-- BREATHE -->
+<section id="breathe" class="screen hidden">
+  <div class="top"><div class="brand">Guided breathing</div></div>
+  <div id="bSetup">
+    <p class="sub">Breathe in for 4 seconds and out for 6. Slow breathing calms your heart. Scan again afterwards to see the change.</p>
+    <div class="durs"><button data-m="1">1 min</button><button data-m="2">2 min</button><button data-m="3">3 min</button></div>
+  </div>
+  <div id="bRun" class="hidden">
+    <div class="orbwrap"><div class="orb" id="orb"></div><div class="orbtxt"><span id="bTxt">Breathe in</span><small id="bLeft" style="font-size:.85rem"></small></div></div>
+    <button class="btn line" id="bStop">Stop</button>
+  </div>
+  <div id="bDone" class="hidden">
+    <h2>Nice work</h2><p class="sub">Now scan again to see whether your stress dropped.</p>
+    <button class="btn" id="bRescan">Scan again</button>
+  </div>
+</section>
+
+<!-- REPORT -->
+<section id="report" class="screen hidden">
+  <div class="rhead">
+    <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+    <div class="big" id="rBpm">--</div>
+    <div style="font-weight:800;opacity:.9">beats per minute</div>
+    <div style="font-size:.8rem;opacity:.8;margin-top:6px" id="when"></div>
+  </div>
+  <p style="font-weight:900;font-size:1.15rem" id="summary"></p>
+  <div class="delta hidden" id="delta"></div>
+
+  <div class="card"><div class="row"><div><h3 style="margin:0">Stress level</h3><div class="score" id="nStress"></div></div><span class="tag" id="tStress"></span></div>
+    <div class="meter m-stress"><i id="mStress"></i></div><p class="note" style="margin:0">Based on resting heart rate and beat-to-beat variation. Lower is calmer.</p></div>
+  <div class="card"><div class="row"><div><h3 style="margin:0">Energy level</h3><div class="score" id="nEnergy"></div></div><span class="tag" id="tEnergy"></span></div>
+    <div class="meter m-energy"><i id="mEnergy"></i></div><p class="note" style="margin:0">Based on recovery capacity and rhythm variation. Higher means more ready for effort.</p></div>
+
+  <div class="card"><h3>Compared with your usual</h3><p id="base" style="margin:0"></p></div>
+  <div class="card noprint"><h3>What was going on?</h3><div class="chips" id="chips"></div><p class="note" style="margin:8px 0 0">Tag scans to learn what affects your stress.</p></div>
+
+  <div class="grid" id="tiles"></div>
+  <p class="note" id="quality" style="margin:8px 4px 14px"></p>
+  <div class="card"><h3>What to do next</h3><ul id="tips"></ul></div>
+  <p class="note">PulseLens gives a general wellness estimate from camera-based pulse readings. It is not a medical device and cannot diagnose or treat any condition. See a doctor if you feel unwell.</p>
+  <div class="noprint"><button class="btn red" id="printBtn">Save report as PDF</button><button class="btn line" id="shareBtn" style="color:var(--crim)">Share result</button><button class="btn line" id="againBtn" style="color:var(--crim)">Scan again</button></div>
+</section>
+
+<!-- HISTORY -->
+<section id="history" class="screen hidden">
+  <h2 style="color:var(--crim)">History</h2>
+  <div class="card" id="trendCard"><h3>Trend</h3><svg id="trend" viewBox="0 0 320 120" width="100%"></svg>
+    <div class="legend"><span style="color:#c4163f">● Stress</span><span style="color:#2f9e62">● Energy</span></div></div>
+  <div class="card"><h3>What affects you</h3><div id="insights" class="note" style="font-size:.9rem;color:var(--ink)"></div></div>
+  <div id="hlist"></div>
+  <button class="btn red hidden" id="csvBtn">Export as CSV</button>
+  <button class="btn line hidden" id="clearBtn" style="color:var(--crim)">Clear history</button>
+</section>
+</main>
+
+<nav>
+  <button id="tabScan" class="on"><svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>Measure</button>
+  <button id="tabBreath"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/></svg>Breathe</button>
+  <button id="tabHist"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2.05 4.95l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.25 2.52.75-1.23-3.5-2.08V8z"/></svg>History</button>
+</nav>
+</div>
+
+<video id="video" playsinline muted class="hidden"></video>
+<canvas id="proc" width="32" height="32" class="hidden"></canvas>
+
+<script>
+const SETTLE = 5000, KEY = 'pulselens3', FS = 60;
+const HEART = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
+const TAGS = ['Coffee', 'Workout', 'Poor sleep', 'Work stress', 'After meal', 'Relaxed'];
+const $ = id => document.getElementById(id);
+const video = $('video'), pctx = $('proc').getContext('2d', {willReadFrequently:true});
+const ecg = $('ecg'), ectx = ecg.getContext('2d');
+let samples = [], running = false, stream = null, t0 = 0, demo = false, demoPhase = 0, demoNext = 0, lastFrame = 0, lastBeat = 0;
+let curTs = 0, afterBreath = false, beforeStress = null, bInt = null, bStart = 0, bDur = 0, bPhase = '';
+let duration = 45000, voiceOn = false, spoke = {}, lastWarn = 0, lastShare = '';
+try { duration = (+localStorage.getItem('pl_len') || 45) * 1000; voiceOn = localStorage.getItem('pl_voice') === '1'; } catch (e) {}
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+const fmt = ts => new Date(ts).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
+
+/* ---------- storage ---------- */
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } };
+const store = h => { try { localStorage.setItem(KEY, JSON.stringify(h.slice(0, 60))); } catch (e) {} };
+
+/* ---------- voice guidance ---------- */
+const canSpeak = 'speechSynthesis' in window;
+function say(t) {
+  if (!voiceOn || !canSpeak) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = .95; speechSynthesis.speak(u);
+}
+function warn(t) { const n = performance.now(); if (n - lastWarn > 6000) { lastWarn = n; say(t); } }
+function voiceUI() { $('voiceBtn').textContent = voiceOn ? '🔊 Voice on' : '🔇 Voice off'; }
+if (!canSpeak) $('voiceBtn').classList.add('hidden');
+$('voiceBtn').onclick = () => {
+  voiceOn = !voiceOn; voiceUI();
+  try { localStorage.setItem('pl_voice', voiceOn ? '1' : '0'); } catch (e) {}
+  if (voiceOn) say('Voice guidance on'); else if (canSpeak) speechSynthesis.cancel();
+};
+voiceUI();
+
+/* ---------- scan length ---------- */
+function lenUI() {
+  document.querySelectorAll('#lens button').forEach(b => b.classList.toggle('on', +b.dataset.s * 1000 === duration));
+  $('sub').textContent = `Get your heart rate, stress and energy in ${duration / 1000} seconds.`;
+}
+document.querySelectorAll('#lens button').forEach(b => b.onclick = () => {
+  duration = +b.dataset.s * 1000; try { localStorage.setItem('pl_len', b.dataset.s); } catch (e) {} lenUI();
+});
+lenUI();
+
+/* ---------- navigation ---------- */
+function view(v) {
+  ['scan', 'breathe', 'report', 'history'].forEach(s => $(s).classList.toggle('hidden', s !== v));
+  $('app').classList.toggle('light', v === 'report' || v === 'history');
+  $('tabScan').classList.toggle('on', v === 'scan' || v === 'report');
+  $('tabBreath').classList.toggle('on', v === 'breathe'); $('tabHist').classList.toggle('on', v === 'history');
+  if (v === 'history') renderHistory();
+  window.scrollTo(0, 0);
+}
+function leave() { if (running) { stop(); setIdle(); } stopBreath(); }
+$('tabScan').onclick = () => { stopBreath(); view('scan'); };
+$('tabBreath').onclick = () => { leave(); resetBreath(); view('breathe'); };
+$('tabHist').onclick = () => { leave(); view('history'); };
+$('againBtn').onclick = () => { setIdle(); view('scan'); };
+$('printBtn').onclick = () => window.print();
+$('shareBtn').onclick = async () => {
+  try {
+    if (navigator.share) await navigator.share({title: 'PulseLens', text: lastShare});
+    else { await navigator.clipboard.writeText(lastShare); $('shareBtn').textContent = 'Copied ✓'; setTimeout(() => $('shareBtn').textContent = 'Share result', 1800); }
+  } catch (e) {}
+};
+$('startBtn').onclick = $('heartBtn').onclick = () => { if (!running) begin(false); };
+$('demoBtn').onclick = () => begin(true);
+$('cancelBtn').onclick = () => { stop(); setIdle(); };
+$('clearBtn').onclick = () => { store([]); renderHistory(); };
+$('csvBtn').onclick = exportCsv;
+
+function setIdle(msg) {
+  $('stage').classList.add('idle'); $('heartBtn').className = 'heart idle';
+  $('bpm').textContent = 'Tap'; $('bpmLbl').textContent = 'to start'; $('prog').style.strokeDashoffset = 640.9;
+  $('ecg').classList.add('hidden'); $('idleBox').classList.remove('hidden'); $('cancelBtn').classList.add('hidden');
+  $('pill').textContent = 'Ready'; $('title').textContent = 'Measure your heart'; lenUI();
+  $('sig').innerHTML = ''; $('status').className = 'status'; $('status').textContent = msg || '';
+}
+
+/* ---------- camera and scan ---------- */
+async function begin(isDemo) {
+  demo = isDemo; $('status').textContent = '';
+  if (!demo) {
+    try {
+      if (!navigator.mediaDevices) throw new Error('Camera needs https:// or http://localhost.');
+      stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment', width:{ideal:128}, height:{ideal:128}}});
+      video.srcObject = stream; await video.play();
+      const track = stream.getVideoTracks()[0], caps = track.getCapabilities ? track.getCapabilities() : {};
+      if (caps.torch) await track.applyConstraints({advanced:[{torch:true}]});
+    } catch (e) { setIdle('Camera error: ' + e.message + ' Try demo data instead.'); $('status').className = 'status warn'; return; }
+  }
+  samples = []; spoke = {}; t0 = performance.now(); running = true; demoNext = 0; lastFrame = 0; lastBeat = 0;
+  $('stage').classList.remove('idle'); $('heartBtn').className = 'heart';
+  $('idleBox').classList.add('hidden'); $('cancelBtn').classList.remove('hidden'); $('ecg').classList.remove('hidden');
+  $('bpm').textContent = '--'; $('bpmLbl').textContent = 'bpm'; $('pill').textContent = 'Scanning';
+  $('title').textContent = 'Hold still…'; $('sub').textContent = 'Keep your fingertip gently on the camera.';
+  say('Place your finger over the camera and flash, and hold still.');
+  requestAnimationFrame(loop);
+}
+
+function stop() {
+  running = false;
+  if (stream) {
+    try { stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:false}]}); } catch (e) {}
+    stream.getTracks().forEach(t => t.stop()); stream = null;
+  }
+}
+
+function readRed() {
+  if (demo) {
+    const t = performance.now() / 1000;
+    if (t >= demoNext) { demoNext = t + 0.86 + 0.05 * Math.sin(2 * Math.PI * .25 * t) + (Math.random() - .5) * .03; demoPhase = t; }
+    const ph = (t - demoPhase) / 0.86;
+    return {r: 210 - 6.6 * Math.exp(-Math.pow((ph - .18) * 6, 2)) + (Math.random() - .5) * .25, ok: true};
+  }
+  pctx.drawImage(video, 0, 0, 32, 32);
+  const d = pctx.getImageData(8, 8, 16, 16).data; let r = 0, g = 0;
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; }
+  r /= d.length / 4; g /= d.length / 4;
+  return {r, ok: r > 150 && r > g * 1.6};
+}
+
+function loop() {
+  if (!running) return;
+  const now = performance.now();
+  if (demo && now - lastFrame < 33) return requestAnimationFrame(loop);
+  lastFrame = now;
+  const c = readRed(), st = $('status');
+  if (!c.ok) {
+    const msg = c.r < 50 ? 'Too dark. Cover the lens and flash fully with your fingertip' : 'Cover the camera and flash fully with your fingertip';
+    st.textContent = msg; st.className = 'status warn'; warn(msg);
+    samples = []; spoke = {}; t0 = now; $('prog').style.strokeDashoffset = 640.9; $('bpm').textContent = '--'; $('sig').innerHTML = '';
+    drawEcg(); return requestAnimationFrame(loop);
+  }
+  const el = now - t0;
+  samples.push({t: now, raw: -c.r});
+  const n = samples.length; let moving = false;
+  if (n >= 15 && el > 1500) {
+    let lo = 1e9, hi = -1e9;
+    for (let j = n - 15; j < n; j++) { const v = samples[j].raw; if (v < lo) lo = v; if (v > hi) hi = v; }
+    moving = hi - lo > 20;
+  }
+  if (c.r > 245) { st.className = 'status warn'; st.textContent = 'Press a little lighter'; warn('Press a little lighter'); }
+  else if (moving) { st.className = 'status warn'; st.textContent = 'Too much movement. Hold still'; warn('Too much movement. Hold still'); }
+  else {
+    st.className = 'status';
+    st.textContent = el < SETTLE ? 'Settling… ' + Math.ceil((SETTLE - el) / 1000) + ' s' : Math.max(0, Math.ceil((duration - el) / 1000)) + ' s left';
+    if (el >= SETTLE && !spoke.read) { spoke.read = 1; say('Reading your pulse. Stay relaxed.'); }
+    else if (el >= duration / 2 && !spoke.half) { spoke.half = 1; say('Halfway there.'); }
+  }
+  $('prog').style.strokeDashoffset = 640.9 * (1 - Math.min(1, el / duration));
+  quick(); drawEcg();
+  if (el >= duration) { stop(); finish(); return; }
+  requestAnimationFrame(loop);
+}
+
+function beat() {
+  const h = $('heartBtn'); h.classList.remove('beat'); void h.offsetWidth; h.classList.add('beat');
+  if (navigator.vibrate) navigator.vibrate(12);
+}
+
+const qLabel = q => q >= .75 ? ['Good', '#3ecf8e'] : q >= .5 ? ['Fair', '#ffc857'] : ['Poor', '#ff6b6b'];
+
+function quick() {
+  const n = samples.length, w = Math.min(24, n);
+  let s = 0; for (let j = n - w; j < n; j++) s += samples[j].raw;
+  const a = samples[n - 1].raw - s / w, b = n > 1 ? samples[n - 2].f : a;
+  samples[n - 1].f = (a + 2 * b) / 3;
+  if (n > 8) {
+    const p = samples[n - 3].f, tt = samples[n - 3].t;
+    let amp = 0; for (let j = Math.max(0, n - 90); j < n; j++) amp = Math.max(amp, Math.abs(samples[j].f));
+    if (p > samples[n - 4].f && p >= samples[n - 2].f && p > amp * .35 && tt - lastBeat > 380) { lastBeat = tt; beat(); }
+  }
+  if (n % 30 === 0 && n > 120) {
+    const r = analyse(samples, true);
+    if (r) { $('bpm').textContent = Math.round(r.hr); const [l, c] = qLabel(r.q); $('sig').innerHTML = `<i style="background:${c}"></i>Signal: ${l}`; }
+  }
+}
+
+function drawEcg() {
+  const w = ecg.width, h = ecg.height; ectx.clearRect(0, 0, w, h);
+  const sl = samples.slice(-150); if (sl.length < 5) return;
+  const amp = Math.max(.4, ...sl.map(s => Math.abs(s.f || 0)));
+  ectx.strokeStyle = '#fff'; ectx.lineWidth = 3; ectx.lineJoin = 'round'; ectx.lineCap = 'round'; ectx.shadowColor = 'rgba(255,255,255,.7)'; ectx.shadowBlur = 8;
+  ectx.beginPath();
+  sl.forEach((s, i) => { const x = i / 150 * w, y = h / 2 - (s.f || 0) / amp * h * .42; i ? ectx.lineTo(x, y) : ectx.moveTo(x, y); });
+  ectx.stroke();
+}
+
+/* ---------- analysis ---------- */
+/* zero-phase one-pole low-pass (forward then backward) */
+function lp(x, fc, fs) {
+  const a = (1 / fs) / (1 / (2 * Math.PI * fc) + 1 / fs), y = x.slice();
+  for (let i = 1; i < y.length; i++) y[i] = y[i - 1] + a * (x[i] - y[i - 1]);
+  for (let i = y.length - 2; i >= 0; i--) y[i] = y[i + 1] + a * (y[i] - y[i + 1]);
+  return y;
+}
+/* uneven camera frames to an even 60 Hz grid */
+function resample(pts) {
+  const a = pts[0].t, b = pts[pts.length - 1].t, step = 1000 / FS, out = []; let j = 0;
+  for (let t = a; t <= b; t += step) {
+    while (j < pts.length - 2 && pts[j + 1].t < t) j++;
+    const p = pts[j], q = pts[j + 1], f = q.t > p.t ? (t - p.t) / (q.t - p.t) : 0;
+    out.push(p.raw + (q.raw - p.raw) * clamp(f));
+  }
+  return {x: out, a};
+}
+/* breathing rate from the rhythm of beat intervals (respiratory sinus arrhythmia) */
+function breathRate(clean) {
+  if (clean.length < 20) return null;
+  const T = clean.map(e => e.t / 1000), D = clean.map(e => e.d), s0 = T[0];
+  if (T[T.length - 1] - s0 < 25) return null;
+  const fs = 4, N = Math.floor((T[T.length - 1] - s0) * fs), s = []; let j = 0;
+  for (let i = 0; i < N; i++) {
+    const t = s0 + i / fs; while (j < T.length - 2 && T[j + 1] < t) j++;
+    s.push(D[j] + (D[j + 1] - D[j]) * clamp((t - T[j]) / (T[j + 1] - T[j])));
+  }
+  const m = avg(s), x = s.map(v => v - m); let best = 0, bp = 0, tot = 0, c = 0;
+  for (let f = 0.1; f <= 0.5001; f += 0.01) {
+    let re = 0, im = 0;
+    for (let i = 0; i < N; i++) { const w = .5 - .5 * Math.cos(2 * Math.PI * i / (N - 1)), ang = 2 * Math.PI * f * i / fs; re += w * x[i] * Math.cos(ang); im += w * x[i] * Math.sin(ang); }
+    const p = re * re + im * im; tot += p; c++; if (p > bp) { bp = p; best = f; }
+  }
+  return bp / (tot / c) > 3 ? Math.round(best * 60) : null;
+}
+
+function analyse(all, quickMode) {
+  const pts = all.filter(s => s.t - all[0].t >= (quickMode ? 0 : SETTLE));
+  if (pts.length < 80) return null;
+  const {x, a} = resample(pts), n = x.length, step = 1000 / FS;
+  const slow = lp(x, 0.7, FS), det = lp(x.map((v, i) => v - slow[i]), 4, FS);   // band-pass about 0.7 to 4 Hz
+  let ss = 0; for (const v of det) ss += v * v;
+  const sd = Math.sqrt(ss / n), half = Math.round(FS * .25), peaks = [];
+  for (let i = Math.max(half, 1); i < n - half; i++) {
+    if (det[i] < sd * .2) continue;
+    let top = true; for (let j = i - half; j <= i + half; j++) if (det[j] > det[i]) { top = false; break; }
+    if (!top) continue;
+    const y0 = det[i - 1], y1 = det[i], y2 = det[i + 1], den = y0 - 2 * y1 + y2;
+    const t = a + (i + (den !== 0 ? clamp(.5 * (y0 - y2) / den, -1, 1) : 0)) * step;   // sub-sample peak time
+    if (!peaks.length || t - peaks[peaks.length - 1] > 320) peaks.push(t);
+  }
+  const ibi = []; for (let i = 1; i < peaks.length; i++) { const d = peaks[i] - peaks[i - 1]; if (d >= 400 && d <= 1500) ibi.push({k: i, t: peaks[i], d}); }
+  if (ibi.length < 5) return null;
+  const med = ibi.map(e => e.d).sort((p, q) => p - q)[Math.floor(ibi.length / 2)];
+  const clean = ibi.filter(e => Math.abs(e.d - med) / med < .25);
+  if (clean.length < 5) return null;
+  const mean = avg(clean.map(e => e.d)), sdnn = Math.sqrt(avg(clean.map(e => (e.d - mean) ** 2)));
+  let sq = 0, nn50 = 0, pairs = 0;
+  for (let i = 1; i < clean.length; i++) {
+    if (clean[i].k !== clean[i - 1].k + 1) continue;       // only truly adjacent beats
+    const d = Math.abs(clean[i].d - clean[i - 1].d); sq += d * d; if (d > 50) nn50++; pairs++;
+  }
+  if (pairs < 4) return null;
+  const expected = (pts[pts.length - 1].t - pts[0].t) / mean;
+  const q = clamp(clean.length / ibi.length) * clamp(clean.length / expected);
+  return {hr: 60000 / mean, rmssd: Math.sqrt(sq / pairs), sdnn, pnn50: 100 * nn50 / pairs, beats: clean.length, rejected: ibi.length - clean.length, q, br: quickMode ? null : breathRate(clean)};
+}
+
+function finish() {
+  const m = analyse(samples, false);
+  if (!m) { setIdle('The signal was too weak. Press lightly, keep still and try again.'); $('status').className = 'status warn'; return; }
+  if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+  say('Scan complete.');
+  const hrS = clamp((95 - m.hr) / 40), rS = clamp((m.rmssd - 15) / 50), sS = clamp((m.sdnn - 20) / 60), pS = clamp(m.pnn50 / 25);
+  const stress = Math.round(100 * (.5 * (1 - rS) + .3 * (1 - hrS) + .2 * (1 - pS)));
+  const energy = Math.round(100 * (.35 * sS + .25 * rS + .2 * hrS + .2 * pS));
+  const hist = load(), real = hist.filter(e => !e.demo && e.rmssd);
+  const baseline = real.length >= 5 ? {n: real.length, hr: avg(real.map(e => e.hr)), rmssd: avg(real.map(e => e.rmssd))} : {need: 5 - real.length};
+  curTs = Date.now();
+  hist.unshift({ts: curTs, hr: Math.round(m.hr), rmssd: Math.round(m.rmssd), sdnn: Math.round(m.sdnn), br: m.br, stress, energy, tags: [], demo});
+  store(hist);
+  render(m, stress, energy, baseline);
+  afterBreath = false; beforeStress = null;
+}
+
+/* ---------- report ---------- */
+function render(m, stress, energy, b) {
+  const sB = stress < 34 ? ['Calm', '#2f9e62'] : stress < 67 ? ['Moderate', '#c98a00'] : ['High', '#e4572e'];
+  const eB = energy < 34 ? ['Low', '#e4572e'] : energy < 67 ? ['Moderate', '#c98a00'] : ['High', '#2f9e62'];
+  $('rBpm').textContent = Math.round(m.hr);
+  $('when').textContent = fmt(Date.now()) + (demo ? ' · demo data' : '');
+  $('summary').textContent = stress < 34 && energy >= 50 ? 'You look calm and well charged right now.'
+    : stress >= 67 ? 'Your body shows signs of high stress right now.'
+    : energy < 34 ? 'Your energy reserves look low right now.' : 'You are in a steady middle zone today.';
+  lastShare = `PulseLens ${fmt(Date.now())}: heart rate ${Math.round(m.hr)} bpm, stress ${stress}/100 (${sB[0]}), energy ${energy}/100 (${eB[0]}).`;
+  const dl = $('delta');
+  if (afterBreath && beforeStress != null) {
+    const d = stress - beforeStress;
+    dl.textContent = d < 0 ? `After breathing, your stress dropped from ${beforeStress} to ${stress}.` : d === 0 ? `Your stress stayed at ${stress} after breathing.` : `Your stress went from ${beforeStress} to ${stress}. Try a longer session or rest a little.`;
+    dl.classList.remove('hidden');
+  } else dl.classList.add('hidden');
+  $('nStress').textContent = stress; $('tStress').textContent = sB[0]; $('tStress').style.background = sB[1];
+  $('nEnergy').textContent = energy; $('tEnergy').textContent = eB[0]; $('tEnergy').style.background = eB[1];
+  $('mStress').style.left = '0%'; $('mEnergy').style.left = '0%';
+  setTimeout(() => { $('mStress').style.left = stress + '%'; $('mEnergy').style.left = energy + '%'; }, 80);
+  if (b.need) $('base').textContent = `Do ${b.need} more real scan${b.need > 1 ? 's' : ''} to unlock your personal baseline.`;
+  else {
+    const dh = Math.round(m.hr - b.hr), dr = Math.round(100 * (m.rmssd - b.rmssd) / b.rmssd);
+    $('base').textContent = `Over your last ${b.n} scans: heart rate is ${dh >= 0 ? '+' : ''}${dh} bpm and recovery (RMSSD) is ${dr >= 0 ? '+' : ''}${dr}% vs your average. ` +
+      (dr > 10 ? 'You are more recovered than usual.' : dr < -10 ? 'You are less recovered than usual.' : 'This is close to your usual.');
+  }
+  $('chips').innerHTML = TAGS.map(t => `<button class="chip" data-t="${t}">${t}</button>`).join('');
+  $('chips').querySelectorAll('.chip').forEach(c => c.onclick = () => toggleTag(c));
+  const tile = (v, u, l, d) => `<div class="tile"><b>${v}</b> <small style="display:inline">${u}</small><small>${l}</small><small style="font-weight:600">${d}</small></div>`;
+  $('tiles').innerHTML = tile(Math.round(m.hr), 'bpm', 'Heart rate', 'Typical rest: 60–90') + tile(Math.round(m.rmssd), 'ms', 'RMSSD', 'Recovery. Typical: 20–60') +
+    tile(Math.round(m.sdnn), 'ms', 'SDNN', 'Variation. Typical: 30–90') + tile(m.pnn50.toFixed(0) + '%', '', 'pNN50', 'Typical: 5–30%') +
+    tile(m.br || '--', m.br ? '/min' : '', 'Breathing', m.br ? 'Estimated. Typical: 12–20' : 'Not enough signal to estimate') +
+    tile(Math.round(m.q * 100) + '%', '', 'Signal quality', 'Higher is more reliable');
+  const [ql] = qLabel(m.q);
+  $('quality').textContent = `Signal quality: ${ql}. ${m.beats} clean beats analysed, ${m.rejected} skipped as noise.` +
+    (m.q < .5 ? ' Quality was low, so scores may be unreliable. Scan again, pressing lightly and staying still.' : '') +
+    (duration < 45000 ? ' Short scans give less reliable variability numbers. Use 45 s or more for best results.' : '');
+  const tips = [];
+  if (stress >= 67) tips.push('Try the Breathe tab: 2 minutes of slow breathing, then scan again.', 'Step away from screens and take a short walk.');
+  else if (stress >= 34) tips.push('Take a 2-minute breathing break before your next task.');
+  else tips.push('Keep your routine. Regular sleep and movement protect this calm baseline.');
+  if (energy < 34) tips.push("Prioritise sleep tonight, drink water, and keep today's workload light.");
+  else if (energy >= 67) tips.push('Good window for focused work or a workout.');
+  if (m.hr > 90) tips.push('Your resting heart rate is elevated. Caffeine, dehydration or recent movement can cause this.');
+  if (m.br && m.br > 20) tips.push('Your breathing looks fast. Try breathing out longer than you breathe in.');
+  tips.push('Scan at the same time each day to see a useful trend.');
+  $('tips').innerHTML = tips.map(t => `<li>${t}</li>`).join('');
+  view('report');
+}
+
+function toggleTag(c) {
+  const h = load(), e = h.find(x => x.ts === curTs); if (!e) return;
+  const t = c.dataset.t, i = e.tags.indexOf(t);
+  i >= 0 ? e.tags.splice(i, 1) : e.tags.push(t);
+  c.classList.toggle('on', i < 0); store(h);
+}
+
+/* ---------- breathing ---------- */
+document.querySelectorAll('.durs button').forEach(b => b.onclick = () => startBreath(+b.dataset.m * 60000));
+$('bStop').onclick = () => { stopBreath(); resetBreath(); };
+$('bRescan').onclick = () => {
+  const last = load().find(e => !e.demo);
+  afterBreath = true; beforeStress = last && Date.now() - last.ts < 3600000 ? last.stress : null;
+  setIdle('Place your finger on the camera and tap the heart.'); view('scan');
+};
+function resetBreath() { $('bSetup').classList.remove('hidden'); $('bRun').classList.add('hidden'); $('bDone').classList.add('hidden'); }
+function startBreath(ms) {
+  stopBreath(); bDur = ms; bStart = performance.now(); bPhase = '';
+  $('bSetup').classList.add('hidden'); $('bRun').classList.remove('hidden'); bInt = setInterval(tickB, 100); tickB();
+}
+function stopBreath() { if (bInt) { clearInterval(bInt); bInt = null; } if (canSpeak) speechSynthesis.cancel(); }
+function tickB() {
+  const el = performance.now() - bStart;
+  if (el >= bDur) { stopBreath(); $('bRun').classList.add('hidden'); $('bDone').classList.remove('hidden'); if (navigator.vibrate) navigator.vibrate([80, 60, 80]); return; }
+  const c = el % 10000; let s, t;
+  if (c < 4000) { s = .6 + .4 * c / 4000; t = 'Breathe in'; } else { s = 1 - .4 * (c - 4000) / 6000; t = 'Breathe out'; }
+  if (t !== bPhase) { bPhase = t; say(t); }
+  $('orb').style.transform = `scale(${s})`; $('bTxt').textContent = t; $('bLeft').textContent = Math.ceil((bDur - el) / 1000) + ' s left';
+}
+
+/* ---------- history, trends, insights, export ---------- */
+function renderHistory() {
+  const h = load();
+  $('csvBtn').classList.toggle('hidden', !h.length); $('clearBtn').classList.toggle('hidden', !h.length);
+  $('trendCard').classList.toggle('hidden', h.length < 2);
+  if (h.length >= 2) {
+    const d = h.slice(0, 14).reverse(), step = 300 / (d.length - 1), y = v => 110 - v;
+    const line = (k, c) => `<polyline fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" points="${d.map((e, i) => `${10 + i * step},${y(e[k])}`).join(' ')}"/>` + d.map((e, i) => `<circle cx="${10 + i * step}" cy="${y(e[k])}" r="3.5" fill="${c}"/>`).join('');
+    $('trend').innerHTML = '<line x1="10" x2="310" y1="60" y2="60" stroke="#f4d6de"/>' + line('stress', '#c4163f') + line('energy', '#2f9e62');
+  }
+  const groups = {};
+  h.filter(e => !e.demo).forEach(e => (e.tags || []).forEach(t => (groups[t] = groups[t] || []).push(e.stress)));
+  const rows = Object.entries(groups).filter(([, v]) => v.length >= 2).map(([t, v]) => [t, Math.round(avg(v)), v.length]).sort((a, b) => b[1] - a[1]);
+  $('insights').innerHTML = rows.length ? rows.map(r => `<div><b>${r[0]}</b>: average stress ${r[1]} (${r[2]} scans)</div>`).join('') : 'Tag at least 2 scans with the same tag to see what raises or lowers your stress.';
+  $('hlist').innerHTML = h.length ? h.map(e => `<div class="hitem"><div class="bpm">${e.hr}<small>bpm</small></div><div><b>${fmt(e.ts)}</b>${e.demo ? ' (demo)' : ''}<br>Stress ${e.stress} · Energy ${e.energy}${e.br ? ' · ' + e.br + '/min breathing' : ''}${e.tags && e.tags.length ? '<br><span class="note">' + e.tags.join(', ') + '</span>' : ''}</div></div>`).join('')
+    : `<div class="empty"><svg viewBox="0 0 24 24"><path d="${HEART}"/></svg><p><b>No scans yet</b><br>Your results will appear here after your first scan.</p></div>`;
+}
+
+function exportCsv() {
+  const rows = [['time', 'heart_rate', 'rmssd', 'sdnn', 'breaths_per_min', 'stress', 'energy', 'tags', 'demo']]
+    .concat(load().map(e => [new Date(e.ts).toISOString(), e.hr, e.rmssd, e.sdnn, e.br || '', e.stress, e.energy, (e.tags || []).join('|'), e.demo ? 'yes' : 'no']));
+  const url = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], {type: 'text/csv'}));
+  const a = document.createElement('a'); a.href = url; a.download = 'pulselens-history.csv'; a.click(); URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
